@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>India e-Visa Photo Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a workbench. Left, the square crop frame with its controls; right, the finished file and its measured checks. Stacks to one column on a phone. */
+:root {
+  --paper: #f3f4f7;
+  --panel: #ffffff;
+  --ink: #1a1d2b;
+  --muted: #5d6275;
+  --line: #d6d9e3;
+  --accent: #2b3a9a;
+  --accent-ink: #ffffff;
+  --pass: #17734a;
+  --pass-bg: #e2f3ea;
+  --warn: #8a5a00;
+  --warn-bg: #fbefd2;
+  --fail: #a3262b;
+  --fail-bg: #fbe3e4;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #12141c;
+    --panel: #1b1e2a;
+    --ink: #e9ebf3;
+    --muted: #a0a6ba;
+    --line: #32374a;
+    --accent: #8f9df5;
+    --accent-ink: #10121b;
+    --pass: #6fd3a3;
+    --pass-bg: #17362a;
+    --warn: #f0c466;
+    --warn-bg: #3a2e12;
+    --fail: #f29a9e;
+    --fail-bg: #3d1c1e;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #12141c;
+  --panel: #1b1e2a;
+  --ink: #e9ebf3;
+  --muted: #a0a6ba;
+  --line: #32374a;
+  --accent: #8f9df5;
+  --accent-ink: #10121b;
+  --pass: #6fd3a3;
+  --pass-bg: #17362a;
+  --warn: #f0c466;
+  --warn-bg: #3a2e12;
+  --fail: #f29a9e;
+  --fail-bg: #3d1c1e;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+header { display: flex; flex-direction: column; gap: 4px; }
+h1 { font-size: 1.5rem; font-weight: 600; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 65ch; }
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 760px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+h2 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, .filebtn {
+  font: inherit;
+  font-weight: 500;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  padding: 9px 14px;
+  cursor: pointer;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button:hover, .filebtn:hover { border-color: var(--accent); }
+button.primary, .filebtn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, .filebtn:focus-within, input:focus-visible, .stage:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.filebtn { position: relative; }
+.filename { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 1 / 1;
+  align-self: center;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage.dragging { cursor: grabbing; }
+.stage canvas, .stage svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+}
+.stage svg { pointer-events: none; }
+.tag {
+  position: absolute; left: 8px; top: 8px;
+  background: rgba(20, 22, 34, 0.78); color: #fff;
+  font-size: 0.78rem; padding: 3px 8px; border-radius: 4px;
+  pointer-events: none;
+}
+.control { display: grid; grid-template-columns: 92px minmax(0, 1fr) 64px; gap: 10px; align-items: center; }
+.control label { font-size: 0.92rem; }
+.control output { font-family: var(--font-mono); font-size: 0.85rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 28px; }
+.check { display: inline-flex; gap: 8px; align-items: center; font-size: 0.92rem; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.hint { color: var(--muted); font-size: 0.88rem; margin: 0; }
+.result {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.result img {
+  width: 132px; height: 132px; display: block;
+  border: 1px solid var(--line); border-radius: 4px; background: #fff;
+}
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 0.92rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-family: var(--font-mono); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+ul.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+ul.checks li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 0.94rem; }
+.pill {
+  font-size: 0.74rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 2px 0; border-radius: 4px; text-align: center;
+}
+.pill.pass { background: var(--pass-bg); color: var(--pass); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.fail { background: var(--fail-bg); color: var(--fail); }
+.pill.eye { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.detail { color: var(--muted); font-size: 0.86rem; display: block; }
+.msg { margin: 0; font-size: 0.92rem; }
+.msg.error { color: var(--fail); }
+.msg.ok { color: var(--pass); }
+footer { color: var(--muted); font-size: 0.85rem; max-width: 70ch; }
+footer a { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { button, .filebtn { transition: border-color 0.12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>India e-Visa Photo Maker</h1>
+    <p>Choose a JPG, PNG or HEIC photo, position the face in the square, and save a JPEG that meets the upload rules. Everything happens in this browser: the photo is not uploaded anywhere.</p>
+  </header>
+
+  <div class="bench">
+    <section class="panel" aria-labelledby="h-crop">
+      <h2 id="h-crop">1. Position the photo</h2>
+      <div class="row">
+        <label class="filebtn" for="file">Choose photo
+          <input type="file" id="file" accept="image/jpeg,image/png,image/heic,image/heif,.heic,.heif,image/*">
+        </label>
+        <span class="filename" id="filename">No photo chosen yet. The silhouette is an example.</span>
+      </div>
+      <p class="msg error" id="loaderror" hidden></p>
+
+      <div class="stage" id="stage" tabindex="0" role="img" aria-label="Crop frame. Drag to move the photo, pinch or scroll to zoom, arrow keys to nudge.">
+        <canvas id="view" width="720" height="720"></canvas>
+        <svg id="guide" viewBox="0 0 100 100" aria-hidden="true">
+          <ellipse cx="50" cy="42" rx="20" ry="28" fill="none" stroke="#fff" stroke-width="0.9" opacity="0.9"/>
+          <ellipse cx="50" cy="42" rx="20" ry="28" fill="none" stroke="#2b3a9a" stroke-width="0.45" stroke-dasharray="2 1.5"/>
+          <line x1="50" y1="0" x2="50" y2="100" stroke="#2b3a9a" stroke-width="0.25" stroke-dasharray="1.5 1.5" opacity="0.7"/>
+          <line x1="30" y1="14" x2="70" y2="14" stroke="#2b3a9a" stroke-width="0.4"/>
+          <line x1="30" y1="70" x2="70" y2="70" stroke="#2b3a9a" stroke-width="0.4"/>
+          <text x="71.5" y="15" font-size="2.8" fill="#2b3a9a" font-family="sans-serif">top of hair</text>
+          <text x="71.5" y="71" font-size="2.8" fill="#2b3a9a" font-family="sans-serif">chin</text>
+        </svg>
+        <span class="tag" id="exampletag">Example</span>
+      </div>
+
+      <div class="control">
+        <label for="zoom">Zoom</label>
+        <input type="range" id="zoom" min="0" max="100" step="0.5" value="23">
+        <output id="zoomout" for="zoom">1.00×</output>
+      </div>
+      <div class="control">
+        <label for="tilt">Straighten</label>
+        <input type="range" id="tilt" min="-20" max="20" step="0.1" value="0">
+        <output id="tiltout" for="tilt">0.0°</output>
+      </div>
+      <div class="control">
+        <label for="bright">Brightness</label>
+        <input type="range" id="bright" min="-50" max="50" step="1" value="0">
+        <output id="brightout" for="bright">0</output>
+      </div>
+      <div class="control">
+        <label for="contrast">Contrast</label>
+        <input type="range" id="contrast" min="-50" max="50" step="1" value="0">
+        <output id="contrastout" for="contrast">0</output>
+      </div>
+      <div class="row">
+        <button type="button" id="turn">Rotate 90°</button>
+        <button type="button" id="reset">Reset</button>
+        <label class="check" for="showguide"><input type="checkbox" id="showguide" checked> Show head guide</label>
+      </div>
+      <p class="hint">Drag to move. Pinch or scroll to zoom. Below 1.00× the photo no longer fills the square, and the gap is filled with the background colour taken from the top corners of your photo. The guide is a positioning aid and is not part of the saved photo. The official rules give no exact head size, only that the full head is centred and visible.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-out">
+      <h2 id="h-out">2. Check and save</h2>
+      <div class="result">
+        <img id="preview" alt="The photo as it will be saved">
+        <dl class="facts">
+          <dt>Format</dt><dd id="f-format">–</dd>
+          <dt>Pixels</dt><dd id="f-pixels">–</dd>
+          <dt>File size</dt><dd id="f-size">–</dd>
+          <dt>Quality</dt><dd id="f-quality">–</dd>
+        </dl>
+      </div>
+
+      <ul class="checks" id="measured" aria-label="Measured checks"></ul>
+
+      <div class="row">
+        <button type="button" class="primary" id="save" disabled>Save photo</button>
+        <span class="msg" id="savemsg" role="status"></span>
+      </div>
+      <p class="hint" id="holdhint" hidden>If Save does not work here, press and hold the small photo above and choose Save.</p>
+
+      <h2>Check these by eye</h2>
+      <ul class="checks" aria-label="Rules the code cannot measure">
+        <li><span class="pill eye">You</span><span>Full face, looking straight at the camera, eyes open, no glasses.</span></li>
+        <li><span class="pill eye">You</span><span>Head centred, with everything from the top of the hair to the bottom of the chin inside the frame.</span></li>
+        <li><span class="pill eye">You</span><span>Plain white or light background.</span></li>
+        <li><span class="pill eye">You</span><span>No shadows on the face or the background.</span></li>
+      </ul>
+    </section>
+  </div>
+
+  <footer>
+    Rules checked against the official e-Visa page on 5 December 2026: JPEG, 10 KB to 1 MB, equal height and width, no borders.
+    Confirm at <a href="https://indianvisaonline.gov.in/evisa/tvoa.html">indianvisaonline.gov.in</a> before you apply, because the rules can change.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var MIN_BYTES = 10 * 1024;      // official minimum: 10 KB
+  var MAX_BYTES = 1000 * 1000;    // official maximum: 1 MB (decimal, the stricter reading)
+  var OUT_MAX = 1200, OUT_MIN = 600, SOFT_PX = 350, MIN_ZOOM = 0.5, MAX_ZOOM = 10;
+  var ZOOM_SPAN = MAX_ZOOM / MIN_ZOOM;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage"), view = $("view"), vctx = view.getContext("2d");
+
+  var src = null;        // full-resolution source (img or canvas)
+  var work = null;       // downscaled copy for the live view
+  var W = 0, H = 0;      // source size in pixels
+  var isExample = true;
+  var st = { cx: 0, cy: 0, zoom: 1, quarter: 0, tilt: 0, bright: 0, contrast: 0 };
+  var fill = "#ffffff";  // background colour sampled from the photo, used where the photo does not reach
+
+  function theta() { return (st.quarter * 90 + st.tilt) * Math.PI / 180; }
+  function spread(t) { return Math.abs(Math.cos(t)) + Math.abs(Math.sin(t)); }
+  // Side of the crop square, in source pixels. At zoom 1 it is the largest
+  // square that still fits wholly inside the photo at the current angle.
+  function side() { return Math.min(W, H) / spread(theta()) / st.zoom; }
+
+  // At 1.00x or more, keep the crop square wholly inside the photo. Below that
+  // the photo cannot fill the square, so centre it on any axis it falls short on.
+  function clamp() {
+    st.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, st.zoom));
+    var h = side() / 2 * spread(theta());
+    st.cx = 2 * h > W ? W / 2 : Math.min(W - h, Math.max(h, st.cx));
+    st.cy = 2 * h > H ? H / 2 : Math.min(H - h, Math.max(h, st.cy));
+  }
+  function filled() { return st.zoom >= 0.9995; }
+
+  // Brightness adds or removes light evenly; contrast stretches tones around mid-grey.
+  function adjust(ctx, n) {
+    if (!st.bright && !st.contrast) return;
+    var factor = 1 + st.contrast / 100, offset = st.bright * 1.28;
+    var lut = new Uint8ClampedArray(256);
+    for (var v = 0; v < 256; v++) lut[v] = (v - 128) * factor + 128 + offset;
+    var id = ctx.getImageData(0, 0, n, n), d = id.data;
+    for (var i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+    ctx.putImageData(id, 0, 0);
+  }
+  function sampleFill() {
+    var c = work.getContext("2d"), p = Math.max(2, Math.round(Math.min(work.width, work.height) * 0.04));
+    var a = c.getImageData(0, 0, p, p).data, b = c.getImageData(work.width - p, 0, p, p).data;
+    var r = 0, g = 0, bl = 0, n = 0;
+    [a, b].forEach(function (d) { for (var i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; bl += d[i + 2]; n++; } });
+    return "rgb(" + Math.round(r / n) + "," + Math.round(g / n) + "," + Math.round(bl / n) + ")";
+  }
+
+  function paint(ctx, n, image) {
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, n, n);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.translate(n / 2, n / 2);
+    ctx.rotate(theta());
+    var k = n / side();
+    ctx.scale(k, k);
+    ctx.drawImage(image, -st.cx, -st.cy, W, H);
+    ctx.restore();
+    adjust(ctx, n);
+  }
+
+  var exportTimer = 0;
+  function update() {
+    clamp();
+    paint(vctx, view.width, work);
+    $("zoom").value = String(Math.log(st.zoom / MIN_ZOOM) / Math.log(ZOOM_SPAN) * 100);
+    $("brightout").textContent = (st.bright > 0 ? "+" : "") + st.bright;
+    $("contrastout").textContent = (st.contrast > 0 ? "+" : "") + st.contrast;
+    $("zoomout").textContent = st.zoom.toFixed(2) + "×";
+    $("tiltout").textContent = st.tilt.toFixed(1) + "°";
+    clearTimeout(exportTimer);
+    exportTimer = setTimeout(makeFile, 250);
+  }
+
+  // ---------- export ----------
+  var current = null, runId = 0, lastUrl = null;
+  function toBlob(canvas, q) {
+    return new Promise(function (res) { canvas.toBlob(res, "image/jpeg", q); });
+  }
+  async function makeFile() {
+    var id = ++runId;
+    var s = side();
+    var n = Math.round(Math.min(OUT_MAX, Math.max(OUT_MIN, s)));
+    var qualities = [0.92, 0.86, 0.8, 0.72, 0.64, 0.55];
+    var blob = null, q = 0, canvas;
+    for (var attempt = 0; attempt < 6; attempt++) {
+      canvas = document.createElement("canvas");
+      canvas.width = canvas.height = n;
+      paint(canvas.getContext("2d"), n, src);
+      for (var i = 0; i < qualities.length; i++) {
+        q = qualities[i];
+        blob = await toBlob(canvas, q);
+        if (id !== runId) return;
+        if (blob && blob.size <= MAX_BYTES) break;
+      }
+      if (blob && blob.size <= MAX_BYTES) break;
+      n = Math.round(n * 0.85);
+    }
+    if (blob && blob.size < MIN_BYTES) {
+      q = 1;
+      blob = await toBlob(canvas, 1);
+      if (id !== runId) return;
+    }
+    if (!blob) { showChecks(null); return; }
+    current = { blob: blob, n: n, q: q, sourcePx: s, filled: filled() };
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(blob);
+    $("preview").src = lastUrl;
+    showChecks(current);
+  }
+
+  function kb(bytes) {
+    return bytes >= 100 * 1024 ? (bytes / 1024).toFixed(0) + " KB" : (bytes / 1024).toFixed(1) + " KB";
+  }
+  function row(status, text, detail) {
+    var li = document.createElement("li");
+    var pill = document.createElement("span");
+    pill.className = "pill " + status;
+    pill.textContent = status === "pass" ? "Pass" : status === "warn" ? "Check" : "Fail";
+    var body = document.createElement("span");
+    body.textContent = text;
+    if (detail) {
+      var d = document.createElement("span");
+      d.className = "detail";
+      d.textContent = detail;
+      body.appendChild(d);
+    }
+    li.appendChild(pill); li.appendChild(body);
+    return li;
+  }
+  function showChecks(c) {
+    var list = $("measured");
+    list.textContent = "";
+    if (!c) {
+      $("f-format").textContent = $("f-pixels").textContent = $("f-size").textContent = $("f-quality").textContent = "–";
+      list.appendChild(row("fail", "This browser could not create the JPEG.", "Try a smaller photo or another browser."));
+      $("save").disabled = true;
+      return;
+    }
+    var sizeOk = c.blob.size >= MIN_BYTES && c.blob.size <= MAX_BYTES;
+    var typeOk = c.blob.type === "image/jpeg";
+    $("f-format").textContent = typeOk ? "JPEG" : (c.blob.type || "unknown");
+    $("f-pixels").textContent = c.n + " × " + c.n;
+    $("f-size").textContent = kb(c.blob.size);
+    $("f-quality").textContent = Math.round(c.q * 100) + "%";
+    list.appendChild(row(typeOk ? "pass" : "fail", "Format is JPEG"));
+    list.appendChild(row("pass", "Height and width are equal", c.n + " × " + c.n + " pixels"));
+    list.appendChild(row(sizeOk ? "pass" : "fail", "File size is between 10 KB and 1 MB", kb(c.blob.size)));
+    if (c.filled) list.appendChild(row("pass", "No borders", "The photo fills the whole square."));
+    else list.appendChild(row("warn", "The photo does not fill the square",
+      "The gap is filled with your photo’s background colour. Look at the result for a visible edge, or zoom in to 1.00× or more."));
+    if (c.sourcePx < SOFT_PX) {
+      list.appendChild(row("warn", "The crop may look soft",
+        "It covers only " + Math.round(c.sourcePx) + " pixels of your photo. Zoom out, or use a photo taken closer."));
+    }
+    $("save").disabled = isExample || !sizeOk || !typeOk;
+    if (isExample) setMsg("Choose your own photo to enable saving.", "");
+  }
+
+  // ---------- save ----------
+  var downloads = null, hosted = !!(window.claude && window.claude.use);
+  if (hosted) {
+    window.claude.use("downloads").then(function (ns) {
+      downloads = ns;
+      if (!ns) $("holdhint").hidden = false;
+    }, function () { $("holdhint").hidden = false; });
+  }
+  function setMsg(text, cls) {
+    var m = $("savemsg");
+    m.textContent = text;
+    m.className = "msg" + (cls ? " " + cls : "");
+  }
+  $("save").addEventListener("click", function () {
+    if (!current || isExample) return;
+    var name = "india-evisa-photo.jpg";
+    if (downloads) {
+      downloads.save({ filename: name, data: current.blob }).then(function () {
+        setMsg("Saved as " + name + ".", "ok");
+      }, function (err) {
+        var code = err && err.code;
+        if (code === "declined") setMsg("Save cancelled.", "");
+        else if (code === "rate_limited") setMsg("A save is already open. Finish it, then try again.", "error");
+        else { setMsg("Saving is not available here. Press and hold the small photo and choose Save.", "error"); $("holdhint").hidden = false; }
+      });
+    } else if (!hosted) {
+      var a = document.createElement("a");
+      a.href = lastUrl; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setMsg("Saved as " + name + ".", "ok");
+    } else {
+      setMsg("Saving is not available here. Press and hold the small photo and choose Save.", "error");
+      $("holdhint").hidden = false;
+    }
+  });
+
+  // ---------- loading ----------
+  function adopt(image, w, h, example) {
+    src = image; W = w; H = h; isExample = example;
+    var k = Math.min(1, 1600 / Math.max(w, h));
+    work = document.createElement("canvas");
+    work.width = Math.max(1, Math.round(w * k));
+    work.height = Math.max(1, Math.round(h * k));
+    var wc = work.getContext("2d");
+    wc.imageSmoothingQuality = "high";
+    wc.fillStyle = "#fff";            // a transparent PNG is shown, sampled and saved on white
+    wc.fillRect(0, 0, work.width, work.height);
+    wc.drawImage(image, 0, 0, work.width, work.height);
+    fill = sampleFill();
+    $("exampletag").hidden = !example;
+    resetView();
+  }
+  function resetView() {
+    st.zoom = 1; st.quarter = 0; st.tilt = 0; st.bright = 0; st.contrast = 0;
+    $("bright").value = "0"; $("contrast").value = "0";
+    st.cx = W / 2; st.cy = H * 0.45;
+    $("tilt").value = "0";
+    setMsg("", "");
+    update();
+  }
+  function exampleImage() {
+    var c = document.createElement("canvas");
+    c.width = 1200; c.height = 1500;
+    var x = c.getContext("2d");
+    x.fillStyle = "#eceef2"; x.fillRect(0, 0, 1200, 1500);
+    x.fillStyle = "#9aa1b5";
+    x.beginPath(); x.ellipse(600, 1500, 470, 400, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = "#b3b9c9";
+    x.fillRect(520, 900, 160, 240);
+    x.beginPath(); x.ellipse(600, 660, 230, 310, 0, 0, Math.PI * 2); x.fill();
+    return c;
+  }
+  // HEIC is decoded by the browser when it can (Safari). Elsewhere a decoder
+  // is fetched only when a photo needs it, and still runs on this device.
+  var HEIC_LIB = "https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/csp/heic-to.js";
+  function decode(blob) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(blob), img = new Image();
+      img.onload = function () { res(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("decode")); };
+      img.src = url;
+    });
+  }
+  var loadId = 0;
+  $("file").addEventListener("change", async function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var id = ++loadId, err = $("loaderror"), label = $("filename"), before = label.textContent;
+    err.hidden = true;
+    var img, note = "";
+    try {
+      img = await decode(f);
+    } catch (_) {
+      label.textContent = "Converting " + f.name + "…";
+      try {
+        var lib = await import(HEIC_LIB);
+        img = await decode(await lib.heicTo({ blob: f, type: "image/jpeg", quality: 0.95 }));
+        note = ", converted from HEIC";
+      } catch (e2) {
+        if (id !== loadId) return;
+        label.textContent = before;
+        err.textContent = "Could not open " + f.name + ". Choose a JPG, PNG or HEIC photo. If it is a HEIC, check the internet connection, because the converter is fetched the first time.";
+        err.hidden = false;
+        return;
+      }
+    }
+    if (id !== loadId) return;
+    label.textContent = f.name + " (" + img.naturalWidth + " × " + img.naturalHeight + note + ")";
+    adopt(img, img.naturalWidth, img.naturalHeight, false);
+  });
+
+  // ---------- gestures ----------
+  function panBy(dx, dy) {
+    var t = theta(), k = side() / stage.clientWidth;
+    st.cx -= (dx * Math.cos(t) + dy * Math.sin(t)) * k;
+    st.cy -= (-dx * Math.sin(t) + dy * Math.cos(t)) * k;
+  }
+  var pts = new Map();
+  function centroid() {
+    var x = 0, y = 0;
+    pts.forEach(function (p) { x += p.x; y += p.y; });
+    return { x: x / pts.size, y: y / pts.size };
+  }
+  function spreadPx() {
+    var a = Array.from(pts.values());
+    return a.length < 2 ? 0 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+  }
+  stage.addEventListener("pointerdown", function (e) {
+    stage.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stage.classList.add("dragging");
+  });
+  stage.addEventListener("pointermove", function (e) {
+    if (!pts.has(e.pointerId)) return;
+    var c0 = centroid(), d0 = spreadPx();
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    var c1 = centroid(), d1 = spreadPx();
+    if (d0 > 0 && d1 > 0) st.zoom *= d1 / d0;
+    panBy(c1.x - c0.x, c1.y - c0.y);
+    update();
+  });
+  function lift(e) {
+    pts.delete(e.pointerId);
+    if (!pts.size) stage.classList.remove("dragging");
+  }
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
+  stage.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    st.zoom *= Math.exp(-e.deltaY * 0.0015);
+    update();
+  }, { passive: false });
+  stage.addEventListener("keydown", function (e) {
+    var step = e.shiftKey ? 20 : 4, used = true;
+    if (e.key === "ArrowLeft") panBy(step, 0);
+    else if (e.key === "ArrowRight") panBy(-step, 0);
+    else if (e.key === "ArrowUp") panBy(0, step);
+    else if (e.key === "ArrowDown") panBy(0, -step);
+    else if (e.key === "+" || e.key === "=") st.zoom *= 1.05;
+    else if (e.key === "-") st.zoom /= 1.05;
+    else used = false;
+    if (used) { e.preventDefault(); update(); }
+  });
+
+  $("zoom").addEventListener("input", function (e) {
+    st.zoom = MIN_ZOOM * Math.pow(ZOOM_SPAN, Number(e.target.value) / 100);
+    if (Math.abs(st.zoom - 1) < 0.02) st.zoom = 1;
+    update();
+  });
+  $("tilt").addEventListener("input", function (e) {
+    st.tilt = Number(e.target.value);
+    update();
+  });
+  $("bright").addEventListener("input", function (e) { st.bright = Number(e.target.value); update(); });
+  $("contrast").addEventListener("input", function (e) { st.contrast = Number(e.target.value); update(); });
+  $("turn").addEventListener("click", function () { st.quarter = (st.quarter + 1) % 4; update(); });
+  $("reset").addEventListener("click", resetView);
+  $("showguide").addEventListener("change", function (e) { $("guide").style.display = e.target.checked ? "" : "none"; });
+
+  var ex = exampleImage();
+  adopt(ex, ex.width, ex.height, true);
+})();
+</script>
+</body>
+</html>
